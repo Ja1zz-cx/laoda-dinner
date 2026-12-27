@@ -1,6 +1,7 @@
 import { AREAS, CUISINES, TIME_PRESETS } from './constants.js';
 import { formatDateFull, formatDateShort, getDateStrip } from './datetime.js';
-import { foodLabel } from './ticket.js';
+import { AMAP_NOTE, buildAmapLink } from './map.js';
+import { foodLabel, formatTicketTime } from './ticket.js';
 
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => {
@@ -192,14 +193,48 @@ function renderConfirm(model) {
 </section>`;
 }
 
-function renderTicketStub() {
-  // The full ticket screen is implemented in Task 6.
-  return `<section class="screen screen-ticket" data-screen="ticket"><p>干饭许可证</p></section>`;
+function renderTicket(model) {
+  const { ticket, copyStatus } = model;
+  const mapLink = buildAmapLink(ticket.food);
+  const note = String(ticket.note ?? '').trim();
+  const noteRow = note
+    ? `<p class="ticket-row ticket-note" data-role="ticket-note"><span class="ticket-label">吩咐：</span><span>${escapeHtml(note)}</span></p>`
+    : '';
+
+  return `<section class="screen screen-ticket" data-screen="ticket">
+  <div class="ticket-toolbar" data-role="ticket-toolbar">
+    <span class="ticket-hint">截个图，发给小的</span>
+    <button type="button" class="btn btn-secondary btn-mini" data-action="open-poster">生成海报</button>
+  </div>
+  <article class="ticket" data-role="ticket" aria-labelledby="ticket-title">
+    <div class="ticket-stamp" data-role="ticket-stamp">准奏</div>
+    <h1 class="ticket-title" id="ticket-title">干饭许可证</h1>
+    <p class="ticket-subtitle">老大专用 · 请妥善保管（其实也没啥用）</p>
+    <div class="ticket-body">
+      <p class="ticket-row"><span class="ticket-label">持票人：</span><span>老大</span></p>
+      <p class="ticket-row"><span class="ticket-label">时间：</span><span>${escapeHtml(formatTicketTime(ticket))}</span></p>
+      <p class="ticket-row"><span class="ticket-label">吃啥：</span><span>${escapeHtml(foodLabel(ticket.food))}</span></p>
+      ${noteRow}
+      <p class="ticket-row"><span class="ticket-label">买单人：</span><span>小的</span></p>
+      <p class="ticket-row"><span class="ticket-label">编号：</span><span>No. ${escapeHtml(ticket.ticketNo)}</span></p>
+    </div>
+    <p class="ticket-footer">截图或生成海报发给小的，小的这就去安排。</p>
+    <p class="ticket-egg" data-role="ticket-egg">其实就是想见老大，顺便吃顿好的。</p>
+  </article>
+  <div class="ticket-actions">
+    <button type="button" class="btn btn-secondary" data-action="copy-ticket">复制饭票</button>
+    <p class="copy-status" data-role="copy-status" aria-live="polite">${escapeHtml(copyStatus ?? '')}</p>
+    <p class="map-row">
+      <a class="map-link" data-role="map-link" href="${escapeHtml(mapLink.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(mapLink.label)}</a>
+      <span class="map-note">${escapeHtml(AMAP_NOTE)}</span>
+    </p>
+  </div>
+</section>`;
 }
 
 export function renderScreen(model) {
+  if (model?.ticket) return renderTicket(model);
   const screen = model?.draft?.screen;
-  if (screen === 'ticket') return renderTicketStub(model);
   if (screen === 'terms') return renderTerms(model);
   if (screen === 'time') return renderTime(model);
   if (screen === 'food') return renderFood(model);

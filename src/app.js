@@ -1,8 +1,8 @@
-import { COPY_NO_FREE_FAIL, COPY_NO_FREE_OK, copyText } from './copy.js';
+import { COPY_NO_FREE_FAIL, COPY_NO_FREE_OK, COPY_TICKET_FAIL, COPY_TICKET_OK, copyText } from './copy.js';
 import { DESTINY_CUISINES, LIMIT_TEXT, NO_FREE_TEXT } from './constants.js';
 import { formatDateShort, getShanghaiNow } from './datetime.js';
-import { clearDraft, loadDraft, loadTicket, saveDraft } from './storage.js';
-import { createInitialDraft, validateFood, validateTime } from './ticket.js';
+import { clearDraft, loadDraft, loadTicket, saveDraft, saveTicket } from './storage.js';
+import { buildTicket, createInitialDraft, formatTicketText, validateFood, validateTime } from './ticket.js';
 import { renderScreen } from './views.js';
 
 function clampText(value) {
@@ -37,6 +37,7 @@ export function mountApp({
     datePickerOpen: false,
   };
   let noFreeStatus = '';
+  let copyStatus = '';
   let spinning = false;
   let spinPreview = '';
   let spinTimer = null;
@@ -55,6 +56,7 @@ export function mountApp({
       ui,
       spin: { spinning, preview: spinPreview },
       noFreeStatus,
+      copyStatus,
       today: getShanghaiNow(now()).date,
     });
   }
@@ -194,6 +196,39 @@ export function mountApp({
     render();
   }
 
+  async function handleCopyTicket() {
+    if (!ticket) return;
+    let ok = false;
+    try {
+      ok = await copy(formatTicketText(ticket));
+    } catch {
+      ok = false;
+    }
+    if (destroyed) return;
+    copyStatus = ok ? COPY_TICKET_OK : COPY_TICKET_FAIL;
+    render();
+  }
+
+  function acceptInvitation() {
+    if (ticket || state.screen === 'ticket') return;
+    let nextTicket;
+    try {
+      nextTicket = buildTicket(state, { now: now(), random });
+    } catch (error) {
+      ui.timeError = error instanceof Error ? error.message : '这个点已经过去了，老大要不再挑挑？';
+      state.screen = 'time';
+      persist();
+      render();
+      return;
+    }
+    saveTicket(nextTicket, local);
+    ticket = nextTicket;
+    state.screen = 'ticket';
+    copyStatus = '';
+    clearDraft(inviteId, session);
+    render();
+  }
+
   function onClick(event) {
     const actionEl = event.target?.closest?.('[data-action]');
     if (!actionEl || !root.contains(actionEl)) return;
@@ -281,6 +316,12 @@ export function mountApp({
         state.screen = 'food';
         persist();
         render();
+        break;
+      case 'confirm-accept':
+        acceptInvitation();
+        break;
+      case 'copy-ticket':
+        void handleCopyTicket();
         break;
       case 'no-free':
         state.noFreeOpen = true;
