@@ -1,0 +1,14 @@
+{
+  "name": "laoda-dinner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun scripts/serve.js",
+    "test": "bun test",
+    "test:e2e": "bun test tests/e2e.test.js"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.66.1"
+  }
+}

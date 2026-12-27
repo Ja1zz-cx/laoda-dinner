@@ -1,0 +1,13 @@
+:root {
+  --cream: #FFF8E7;
+  --ink: #1E1E1E;
+  --tomato: #FF4D2E;
+  --yellow: #FFD43B;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--cream);
+  color-scheme: light;
+}
