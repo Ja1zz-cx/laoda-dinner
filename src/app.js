@@ -41,13 +41,21 @@ function clampText(value) {
   return Array.from(String(value ?? '')).slice(0, LIMIT_TEXT).join('');
 }
 
+function safeStorage(win, name) {
+  try {
+    return win?.[name] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function mountApp({
   root,
   inviteId,
   doc = globalThis.document,
   win = globalThis.window,
-  session = win?.sessionStorage,
-  local = win?.localStorage,
+  session = safeStorage(win, 'sessionStorage'),
+  local = safeStorage(win, 'localStorage'),
   now = () => new Date(),
   random = Math.random,
   copy = copyText,

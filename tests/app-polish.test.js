@@ -92,6 +92,63 @@ test('confirming a ticket launches confetti, scrolls to the top, and skips confe
   reducedMount.app.destroy();
 });
 
+test('storage getters that throw SecurityError do not block the invite, ticket, copy, or poster', async () => {
+  const h = createHarness();
+  const blocked = (name) => ({
+    get() {
+      throw new Error(`blocked ${name}`);
+    },
+  });
+  const win = {
+    document: h.doc,
+    setTimeout: h.win.setTimeout.bind(h.win),
+    scrollTo() {},
+  };
+  Object.defineProperty(win, 'sessionStorage', blocked('sessionStorage'));
+  Object.defineProperty(win, 'localStorage', blocked('localStorage'));
+
+  let copied = '';
+  const app = appModule.mountApp({
+    root: h.root,
+    inviteId: 'invite-hostile-1',
+    doc: h.doc,
+    win,
+    now: () => new Date('2026-12-27T09:00:00+08:00'),
+    random: () => 0,
+    spinMs: 0,
+    copy: async (text) => {
+      copied = text;
+      return true;
+    },
+    generatePoster: async () => 'data:image/png;base64,AAA',
+    posterTimeoutMs: 50,
+  });
+  const { root } = h;
+  expect(root.querySelector('[data-screen="cover"]')).not.toBeNull();
+
+  clickAction(h.win, root, 'start');
+  clickAction(h.win, root, 'terms-next');
+  click(h.win, root.querySelector('[data-action="pick-day"][data-date="2026-12-28"]'));
+  click(h.win, root.querySelector('[data-action="pick-time"][data-time="18:30"]'));
+  clickAction(h.win, root, 'time-next');
+  setField(h.win, root.querySelector('[data-field="restaurant"]'), '火锅');
+  clickAction(h.win, root, 'food-next');
+  clickAction(h.win, root, 'confirm-accept');
+  expect(root.querySelector('[data-screen="ticket"]')).not.toBeNull();
+
+  clickAction(h.win, root, 'copy-ticket');
+  await flush();
+  expect(copied).toContain('干饭许可证');
+  expect(root.querySelector('[data-role="copy-status"]').textContent.length).toBeGreaterThan(0);
+
+  clickAction(h.win, root, 'open-poster');
+  await flush();
+  const image = root.querySelector('[data-role="poster-image"]');
+  expect(image).not.toBeNull();
+  expect(image.getAttribute('src')).toBe('data:image/png;base64,AAA');
+  app.destroy();
+});
+
 test('poster overlay moves focus to close, and closing returns focus to the poster button', async () => {
   let resolvePoster;
   const generatePoster = () => new Promise((resolve) => {
