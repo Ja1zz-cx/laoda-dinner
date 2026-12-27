@@ -63,9 +63,9 @@ export function validateFood(draft) {
 }
 
 export function foodLabel(food) {
-  if (food?.mode === 'restaurant') return `直接报店名：${asText(food.restaurant)}`;
+  if (food?.mode === 'restaurant') return `直接报店名：${asText(food.restaurant).trim()}`;
   if (food?.mode === 'area') return `${asText(food.area)} · ${asText(food.cuisine)}（店等小的找）`;
-  if (food?.mode === 'destiny') return `天意指定：${asText(food.cuisine ?? food.destinyCuisine)}（店等小的找）`;
+  if (food?.mode === 'destiny') return `天意指定：${asText(food.cuisine) || asText(food.destinyCuisine)}（店等小的找）`;
   return '';
 }
 

@@ -1,0 +1,331 @@
+import { COPY_NO_FREE_FAIL, COPY_NO_FREE_OK, copyText } from './copy.js';
+import { DESTINY_CUISINES, LIMIT_TEXT, NO_FREE_TEXT } from './constants.js';
+import { formatDateShort, getShanghaiNow } from './datetime.js';
+import { clearDraft, loadDraft, loadTicket, saveDraft } from './storage.js';
+import { createInitialDraft, validateFood, validateTime } from './ticket.js';
+import { renderScreen } from './views.js';
+
+function clampText(value) {
+  return Array.from(String(value ?? '')).slice(0, LIMIT_TEXT).join('');
+}
+
+export function mountApp({
+  root,
+  inviteId,
+  doc = globalThis.document,
+  win = globalThis.window,
+  session = win?.sessionStorage,
+  local = win?.localStorage,
+  now = () => new Date(),
+  random = Math.random,
+  copy = copyText,
+  spinMs = 420,
+} = {}) {
+  let state;
+  let ticket = loadTicket(inviteId, local);
+  if (ticket) {
+    state = createInitialDraft(inviteId);
+    state.screen = 'ticket';
+    clearDraft(inviteId, session);
+  } else {
+    state = loadDraft(inviteId, session) ?? createInitialDraft(inviteId);
+  }
+
+  const ui = {
+    timeError: '',
+    foodError: '',
+    datePickerOpen: false,
+  };
+  let noFreeStatus = '';
+  let spinning = false;
+  let spinPreview = '';
+  let spinTimer = null;
+  let spinInterval = null;
+  let destroyed = false;
+
+  function persist() {
+    saveDraft(state, session);
+  }
+
+  function render() {
+    if (destroyed) return;
+    root.innerHTML = renderScreen({
+      draft: state,
+      ticket,
+      ui,
+      spin: { spinning, preview: spinPreview },
+      noFreeStatus,
+      today: getShanghaiNow(now()).date,
+    });
+  }
+
+  function clearSpinTimers() {
+    if (spinTimer !== null) {
+      clearTimeout(spinTimer);
+      spinTimer = null;
+    }
+    if (spinInterval !== null) {
+      clearInterval(spinInterval);
+      spinInterval = null;
+    }
+  }
+
+  function stopSpin() {
+    clearSpinTimers();
+    spinning = false;
+    spinPreview = '';
+  }
+
+  function pickDestinyCuisine() {
+    const target = Math.floor(random() * DESTINY_CUISINES.length);
+    const index = Math.min(DESTINY_CUISINES.length - 1, Math.max(0, target));
+    return DESTINY_CUISINES[index];
+  }
+
+  function startSpin() {
+    if (spinning) return;
+    ui.foodError = '';
+    if (spinMs <= 0) {
+      state.food.destinyCuisine = pickDestinyCuisine();
+      persist();
+      render();
+      return;
+    }
+
+    spinning = true;
+    spinPreview = pickDestinyCuisine();
+    render();
+
+    const tick = Math.max(20, Math.floor(spinMs / 8));
+    spinInterval = setInterval(() => {
+      if (!spinning || destroyed) return;
+      spinPreview = pickDestinyCuisine();
+      render();
+    }, tick);
+    spinTimer = setTimeout(() => {
+      if (destroyed) return;
+      const result = pickDestinyCuisine();
+      clearSpinTimers();
+      spinning = false;
+      spinPreview = '';
+      state.food.destinyCuisine = result;
+      persist();
+      render();
+    }, spinMs);
+  }
+
+  function syncTimeHints() {
+    const preview = root.querySelector('[data-role="time-preview"]');
+    const date = state.time.date;
+    const time = state.time.time;
+    if (preview) {
+      if (date && time) {
+        preview.textContent = `老大钦定：${formatDateShort(date)} · ${time}`;
+        preview.hidden = false;
+      } else {
+        preview.textContent = '';
+        preview.hidden = true;
+      }
+    }
+    for (const el of root.querySelectorAll('[data-action="pick-day"]')) {
+      const selected = el.dataset.date === date;
+      el.classList.toggle('is-active', selected);
+      el.setAttribute('aria-pressed', String(selected));
+    }
+    for (const el of root.querySelectorAll('[data-action="pick-time"]')) {
+      const selected = el.dataset.time === time;
+      el.classList.toggle('is-active', selected);
+      el.setAttribute('aria-pressed', String(selected));
+    }
+    const error = root.querySelector('[data-role="error"]');
+    if (error) error.textContent = '';
+  }
+
+  function syncFieldValue(target, value) {
+    if (target.value !== value) target.value = value;
+  }
+
+  function handleFieldEvent(target, eventType) {
+    const field = target?.dataset?.field;
+    if (!field) return;
+    if (field === 'restaurant') {
+      const value = clampText(target.value);
+      syncFieldValue(target, value);
+      state.food.restaurant = value;
+      ui.foodError = '';
+      const error = root.querySelector('[data-role="error"]');
+      if (error) error.textContent = '';
+      persist();
+      return;
+    }
+    if (field === 'note') {
+      const value = clampText(target.value);
+      syncFieldValue(target, value);
+      state.note = value;
+      persist();
+      return;
+    }
+    if (field === 'custom-date') {
+      state.time.date = target.value;
+      ui.timeError = '';
+      persist();
+      if (eventType === 'change') render();
+      else syncTimeHints();
+      return;
+    }
+    if (field === 'custom-time') {
+      state.time.time = target.value;
+      ui.timeError = '';
+      persist();
+      if (eventType === 'change') render();
+      else syncTimeHints();
+    }
+  }
+
+  async function handleCopyNoFree() {
+    let ok = false;
+    try {
+      ok = await copy(NO_FREE_TEXT);
+    } catch {
+      ok = false;
+    }
+    if (destroyed) return;
+    noFreeStatus = ok ? COPY_NO_FREE_OK : COPY_NO_FREE_FAIL;
+    render();
+  }
+
+  function onClick(event) {
+    const actionEl = event.target?.closest?.('[data-action]');
+    if (!actionEl || !root.contains(actionEl)) return;
+    if (actionEl.disabled) return;
+    const action = actionEl.dataset.action;
+
+    switch (action) {
+      case 'start':
+        state.screen = 'terms';
+        persist();
+        render();
+        break;
+      case 'terms-next':
+        state.screen = 'time';
+        ui.timeError = '';
+        persist();
+        render();
+        break;
+      case 'pick-day':
+        state.time.date = actionEl.dataset.date ?? '';
+        ui.timeError = '';
+        persist();
+        render();
+        break;
+      case 'toggle-date-picker':
+        ui.datePickerOpen = !ui.datePickerOpen;
+        render();
+        break;
+      case 'pick-time':
+        state.time.time = actionEl.dataset.time ?? '';
+        ui.timeError = '';
+        persist();
+        render();
+        break;
+      case 'time-next': {
+        const result = validateTime(state, now());
+        if (!result.ok) {
+          ui.timeError = result.message;
+          render();
+          break;
+        }
+        ui.timeError = '';
+        state.screen = 'food';
+        persist();
+        render();
+        break;
+      }
+      case 'food-tab':
+        stopSpin();
+        state.food.mode = actionEl.dataset.mode ?? 'restaurant';
+        ui.foodError = '';
+        persist();
+        render();
+        break;
+      case 'pick-area':
+        state.food.area = actionEl.dataset.area ?? '全上海';
+        ui.foodError = '';
+        persist();
+        render();
+        break;
+      case 'pick-cuisine':
+        state.food.cuisine = actionEl.dataset.cuisine ?? '';
+        ui.foodError = '';
+        persist();
+        render();
+        break;
+      case 'spin-destiny':
+        startSpin();
+        break;
+      case 'food-next': {
+        if (spinning) break;
+        const result = validateFood(state);
+        if (!result.ok) {
+          ui.foodError = result.message;
+          render();
+          break;
+        }
+        ui.foodError = '';
+        state.screen = 'confirm';
+        persist();
+        render();
+        break;
+      }
+      case 'confirm-back':
+        state.screen = 'food';
+        persist();
+        render();
+        break;
+      case 'no-free':
+        state.noFreeOpen = true;
+        noFreeStatus = '';
+        persist();
+        render();
+        break;
+      case 'no-free-close':
+        state.noFreeOpen = false;
+        noFreeStatus = '';
+        persist();
+        render();
+        break;
+      case 'copy-no-free':
+        void handleCopyNoFree();
+        break;
+      default:
+        break;
+    }
+  }
+
+  function onInput(event) {
+    const target = event.target;
+    if (!target?.dataset?.field) return;
+    handleFieldEvent(target, 'input');
+  }
+
+  function onChange(event) {
+    const target = event.target;
+    if (!target?.dataset?.field) return;
+    handleFieldEvent(target, 'change');
+  }
+
+  root.addEventListener('click', onClick);
+  root.addEventListener('input', onInput);
+  root.addEventListener('change', onChange);
+  render();
+
+  return {
+    destroy() {
+      destroyed = true;
+      stopSpin();
+      root.removeEventListener('click', onClick);
+      root.removeEventListener('input', onInput);
+      root.removeEventListener('change', onChange);
+    },
+  };
+}

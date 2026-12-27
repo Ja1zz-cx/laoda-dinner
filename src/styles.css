@@ -5,9 +5,174 @@
   --yellow: #FFD43B;
 }
 
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   color: var(--ink);
   background: var(--cream);
   color-scheme: light;
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+#app {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.screen-title,
+.hero-title {
+  margin: 0;
+  line-height: 1.25;
+}
+
+button,
+.field-input {
+  font: inherit;
+}
+
+button {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.btn {
+  width: 100%;
+  padding: 10px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.btn-primary {
+  background: var(--tomato);
+  color: #fff;
+  font-weight: 700;
+}
+
+.btn-secondary {
+  background: var(--yellow);
+}
+
+.btn-text,
+.link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.field-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.field-textarea {
+  resize: vertical;
+}
+
+.field-label,
+.group-label {
+  font-weight: 700;
+}
+
+.form-error,
+.copy-status {
+  margin: 0;
+  min-height: 1.5em;
+}
+
+.form-error:empty,
+.copy-status:empty {
+  display: none;
+}
+
+.tiny,
+.hint,
+.desc {
+  margin: 0;
+}
+
+.date-strip,
+.time-presets,
+.stickers,
+.tabs,
+.option-group,
+.nofree-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.date-chip,
+.preset-btn,
+.tab-btn,
+.option-btn {
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.is-active,
+[aria-pressed='true'] {
+  background: var(--yellow);
+  font-weight: 700;
+}
+
+.rules {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.summary-card {
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+
+.summary-card p {
+  margin: 4px 0;
+}
+
+.nofree-card {
+  padding: 12px;
+  border: 2px dashed var(--ink);
+  border-radius: 8px;
+}
+
+.shake {
+  animation: shake 0.3s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
