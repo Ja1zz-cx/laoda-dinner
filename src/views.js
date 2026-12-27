@@ -29,8 +29,13 @@ function renderCover() {
 </section>`;
 }
 
+function renderBack(action, label) {
+  return `<button type="button" class="link-btn back-link" data-action="${action}">← ${label}</button>`;
+}
+
 function renderTerms() {
   return `<section class="screen screen-terms" data-screen="terms">
+  ${renderBack('terms-back', '上一步：返回封面')}
   <h1 class="eyebrow screen-title">先讲规矩</h1>
   <ol class="rules">
     <li>老大负责：挑时间、挑吃的</li>
@@ -61,6 +66,7 @@ function renderTime(model) {
   const pickerOpen = Boolean(ui.datePickerOpen);
 
   return `<section class="screen screen-time" data-screen="time">
+  ${renderBack('time-back', '上一步：先讲规矩')}
   <h1 class="screen-title">第一步：老大哪天有空？</h1>
   <div class="date-strip" role="group" aria-label="未来七天">
     ${chips}
@@ -145,6 +151,7 @@ function renderFood(model) {
   const spinning = Boolean(spin?.spinning);
 
   return `<section class="screen screen-food" data-screen="food">
+  ${renderBack('food-back', '上一步：改时间')}
   <h1 class="screen-title">第二步：老大想吃啥？</h1>
   <div class="tabs" role="tablist" aria-label="点菜方式">
     ${tabs}

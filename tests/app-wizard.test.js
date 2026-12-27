@@ -246,6 +246,77 @@ test('no-free branch shows reschedule card, copy fallback, and never creates a t
   m2.app.destroy();
 });
 
+test('wizard back buttons return to previous steps and keep selections', () => {
+  const h = createHarness();
+  const m = h.mount();
+  const { win, root } = m;
+  const draftWrites = () => m.session.writes.filter(([key]) => key.endsWith(':draft'));
+
+  clickAction(win, root, 'start');
+  expect(root.querySelector('[data-screen="terms"]')).not.toBeNull();
+  expect(root.querySelector('[data-action="terms-back"]').textContent).toContain('上一步');
+  clickAction(win, root, 'terms-back');
+  expect(root.querySelector('[data-screen="cover"]')).not.toBeNull();
+
+  clickAction(win, root, 'start');
+  clickAction(win, root, 'terms-next');
+  click(win, root.querySelector('[data-action="pick-day"][data-date="2026-12-28"]'));
+  click(win, root.querySelector('[data-action="pick-time"][data-time="18:30"]'));
+  expect(root.querySelector('[data-action="time-back"]').textContent).toContain('上一步');
+  clickAction(win, root, 'time-back');
+  expect(root.querySelector('[data-screen="terms"]')).not.toBeNull();
+  expect(JSON.parse(draftWrites().at(-1)[1]).screen).toBe('terms');
+
+  clickAction(win, root, 'terms-next');
+  expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
+  expect(root.querySelector('[data-action="pick-day"][data-date="2026-12-28"]').getAttribute('aria-pressed')).toBe('true');
+  expect(root.querySelector('[data-action="pick-time"][data-time="18:30"]').getAttribute('aria-pressed')).toBe('true');
+  expect(text(root)).toContain('老大钦定：12月28日 周一 · 18:30');
+
+  clickAction(win, root, 'time-next');
+  expect(root.querySelector('[data-screen="food"]')).not.toBeNull();
+  setField(win, root.querySelector('[data-field="restaurant"]'), '阿明火锅');
+  expect(root.querySelector('[data-action="food-back"]').textContent).toContain('上一步');
+  clickAction(win, root, 'food-back');
+  expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
+  expect(root.querySelector('[data-action="pick-day"][data-date="2026-12-28"]').getAttribute('aria-pressed')).toBe('true');
+  expect(root.querySelector('[data-action="pick-time"][data-time="18:30"]').getAttribute('aria-pressed')).toBe('true');
+  expect(text(root)).toContain('老大钦定：12月28日 周一 · 18:30');
+  expect(JSON.parse(draftWrites().at(-1)[1]).screen).toBe('time');
+
+  clickAction(win, root, 'time-next');
+  expect(root.querySelector('[data-screen="food"]')).not.toBeNull();
+  expect(root.querySelector('[data-field="restaurant"]').value).toBe('阿明火锅');
+  clickAction(win, root, 'food-next');
+  expect(root.querySelector('[data-screen="confirm"]')).not.toBeNull();
+  expect(text(root)).toContain('阿明火锅');
+  m.app.destroy();
+});
+
+test('food back during destiny spin cancels the spin cleanly', async () => {
+  const h = createHarness();
+  const m = h.mount({ spinMs: 60 });
+  const { win, root } = m;
+  goToFood(win, root);
+  click(win, root.querySelector('[data-action="food-tab"][data-mode="destiny"]'));
+  clickAction(win, root, 'spin-destiny');
+  expect(root.querySelector('[data-action="spin-destiny"]').hasAttribute('disabled')).toBe(true);
+
+  clickAction(win, root, 'food-back');
+  expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
+  m.session.writes.length = 0;
+  await Bun.sleep(90);
+  expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
+  expect(m.session.writes).toHaveLength(0);
+
+  clickAction(win, root, 'time-next');
+  expect(root.querySelector('[data-screen="food"]')).not.toBeNull();
+  expect(root.querySelector('[data-action="food-tab"][data-mode="destiny"]').getAttribute('aria-pressed')).toBe('true');
+  expect(root.querySelector('[data-role="destiny-result"]')).toBeNull();
+  expect(root.querySelector('[data-action="spin-destiny"]').textContent).toBe('摇一下');
+  m.app.destroy();
+});
+
 test('destiny spin ignores rapid duplicate clicks and persists only the final result', async () => {
   const h = createHarness();
   const m = h.mount({ spinMs: 60 });

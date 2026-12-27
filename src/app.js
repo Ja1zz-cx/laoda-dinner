@@ -345,9 +345,21 @@ export function mountApp({
         persist();
         render();
         break;
+      case 'terms-back':
+        state.screen = 'cover';
+        persist();
+        render();
+        break;
       case 'terms-next':
         state.screen = 'time';
         ui.timeError = '';
+        persist();
+        render();
+        break;
+      case 'time-back':
+        state.screen = 'terms';
+        ui.timeError = '';
+        ui.datePickerOpen = false;
         persist();
         render();
         break;
@@ -380,6 +392,14 @@ export function mountApp({
         render();
         break;
       }
+      case 'food-back':
+        stopSpin();
+        state.screen = 'time';
+        ui.foodError = '';
+        ui.datePickerOpen = false;
+        persist();
+        render();
+        break;
       case 'food-tab':
         stopSpin();
         state.food.mode = actionEl.dataset.mode ?? 'restaurant';
