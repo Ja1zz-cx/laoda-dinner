@@ -6,6 +6,37 @@ import { clearDraft, loadDraft, loadTicket, saveDraft, saveTicket } from './stor
 import { buildTicket, createInitialDraft, formatTicketText, validateFood, validateTime } from './ticket.js';
 import { renderScreen } from './views.js';
 
+export function launchConfetti(win) {
+  const doc = win?.document;
+  const host = doc?.querySelector?.('.screen-ticket');
+  if (!host) return null;
+  try {
+    if (win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return null;
+  } catch {
+    // A missing media-query implementation should not block the ticket.
+  }
+
+  const layer = doc.createElement('div');
+  layer.className = 'confetti-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  const colors = ['var(--tomato)', 'var(--yellow)', 'var(--ink)', '#FFFDF5'];
+  for (let i = 0; i < 12; i++) {
+    const piece = doc.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.setProperty('--x', `${6 + ((i * 29) % 88)}%`);
+    piece.style.setProperty('--dx', `${((i % 5) - 2) * 16}px`);
+    piece.style.setProperty('--rot', `${(i % 2 ? 1 : -1) * (160 + i * 27)}deg`);
+    piece.style.setProperty('--delay', `${(i % 4) * 35}ms`);
+    piece.style.setProperty('--c', colors[i % colors.length]);
+    layer.appendChild(piece);
+  }
+  host.appendChild(layer);
+  win.setTimeout(() => {
+    layer.remove();
+  }, 1000);
+  return layer;
+}
+
 function clampText(value) {
   return Array.from(String(value ?? '')).slice(0, LIMIT_TEXT).join('');
 }
@@ -54,7 +85,7 @@ export function mountApp({
     saveDraft(state, session);
   }
 
-  function render() {
+  function render(focusAction = '') {
     if (destroyed) return;
     root.innerHTML = renderScreen({
       draft: state,
@@ -66,6 +97,10 @@ export function mountApp({
       poster: { status: posterStatus, dataUrl: posterDataUrl },
       today: getShanghaiNow(now()).date,
     });
+    const overlay = root.querySelector('[data-role="poster-overlay"]');
+    const focusTarget = overlay?.querySelector('[data-action="close-poster"]')
+      ?? (focusAction ? root.querySelector(`[data-action="${focusAction}"]`) : null);
+    focusTarget?.focus?.();
   }
 
   function clearSpinTimers() {
@@ -237,13 +272,21 @@ export function mountApp({
     posterDataUrl = '';
     clearDraft(inviteId, session);
     render();
+    if (typeof win?.scrollTo === 'function') {
+      try {
+        win.scrollTo(0, 0);
+      } catch {
+        // Older browsers may reject scrolling from an event handler.
+      }
+    }
+    launchConfetti(win);
   }
 
   function closePoster() {
     posterToken++;
     posterStatus = 'idle';
     posterDataUrl = '';
-    render();
+    render('open-poster');
   }
 
   async function requestPoster() {
