@@ -95,6 +95,7 @@ export function mountApp({
 
   function render(focusAction = '') {
     if (destroyed) return;
+    const previousScreen = root.querySelector('[data-screen]')?.dataset.screen ?? '';
     root.innerHTML = renderScreen({
       draft: state,
       ticket,
@@ -105,6 +106,14 @@ export function mountApp({
       poster: { status: posterStatus, dataUrl: posterDataUrl },
       today: getShanghaiNow(now()).date,
     });
+    const nextScreen = root.querySelector('[data-screen]')?.dataset.screen ?? '';
+    if (previousScreen && nextScreen && previousScreen !== nextScreen && typeof win?.scrollTo === 'function') {
+      try {
+        win.scrollTo(0, 0);
+      } catch {
+        // Older browsers may reject scrolling from an event handler.
+      }
+    }
     const overlay = root.querySelector('[data-role="poster-overlay"]');
     const focusTarget = overlay?.querySelector('[data-action="close-poster"]')
       ?? (focusAction ? root.querySelector(`[data-action="${focusAction}"]`) : null);
@@ -280,13 +289,6 @@ export function mountApp({
     posterDataUrl = '';
     clearDraft(inviteId, session);
     render();
-    if (typeof win?.scrollTo === 'function') {
-      try {
-        win.scrollTo(0, 0);
-      } catch {
-        // Older browsers may reject scrolling from an event handler.
-      }
-    }
     launchConfetti(win);
   }
 

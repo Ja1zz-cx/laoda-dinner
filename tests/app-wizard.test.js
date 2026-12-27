@@ -246,6 +246,47 @@ test('no-free branch shows reschedule card, copy fallback, and never creates a t
   m2.app.destroy();
 });
 
+test('changing screens scrolls to the top without jumping on same-screen updates', () => {
+  const h = createHarness();
+  const calls = [];
+  h.win.scrollTo = (x, y) => calls.push([x, y]);
+  const m = h.mount();
+  const { win, root } = m;
+
+  expect(calls).toEqual([]);
+  clickAction(win, root, 'start');
+  expect(calls).toEqual([[0, 0]]);
+
+  clickAction(win, root, 'terms-next');
+  expect(calls).toHaveLength(2);
+
+  clickAction(win, root, 'time-next');
+  expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
+  expect(calls).toHaveLength(2);
+
+  click(win, root.querySelector('[data-action="pick-day"][data-date="2026-12-28"]'));
+  click(win, root.querySelector('[data-action="pick-time"][data-time="18:30"]'));
+  expect(calls).toHaveLength(2);
+
+  clickAction(win, root, 'time-next');
+  expect(calls).toHaveLength(3);
+
+  setField(win, root.querySelector('[data-field="restaurant"]'), '阿明火锅');
+  clickAction(win, root, 'food-back');
+  expect(calls).toHaveLength(4);
+
+  clickAction(win, root, 'time-next');
+  expect(calls).toHaveLength(5);
+  clickAction(win, root, 'food-next');
+  expect(calls).toHaveLength(6);
+
+  clickAction(win, root, 'confirm-accept');
+  expect(calls).toHaveLength(7);
+  expect(calls.every(([x, y]) => x === 0 && y === 0)).toBe(true);
+  expect(root.querySelector('[data-screen="ticket"]')).not.toBeNull();
+  m.app.destroy();
+});
+
 test('wizard back buttons return to previous steps and keep selections', () => {
   const h = createHarness();
   const m = h.mount();
