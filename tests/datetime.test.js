@@ -11,7 +11,7 @@ import {
   isValidTime,
   weekdayLabel,
 } from '../src/datetime.js';
-import { AREAS, DESTINY_CUISINES } from '../src/constants.js';
+import { AREAS, CUISINES, DESTINY_CUISINES } from '../src/constants.js';
 
 test('Shanghai now converts UTC night into next Shanghai day', () => {
   expect(getShanghaiNow(new Date('2026-12-27T16:30:00Z'))).toEqual({ date: '2026-12-28', time: '00:30' });
@@ -56,6 +56,17 @@ test('date formatters produce expected labels', () => {
 test('constants match Shanghai areas and cuisine choices', () => {
   expect(AREAS.length).toBe(17);
   expect(AREAS[0]).toBe('全上海');
-  expect(DESTINY_CUISINES.length).toBe(8);
+  expect(CUISINES).toEqual([
+    '火锅', '烧烤', '本帮菜', '日料', '西餐', '韩料', '东南亚菜', '小吃夜宵', '其他',
+  ]);
+  expect(DESTINY_CUISINES).toHaveLength(36);
+  expect(new Set(DESTINY_CUISINES).size).toBe(36);
+  expect(DESTINY_CUISINES.every((item) => typeof item === 'string' && item.length > 0)).toBe(true);
+  expect(DESTINY_CUISINES.slice(0, 8)).toEqual([
+    '火锅', '烧烤', '本帮菜', '日料', '西餐', '韩料', '东南亚菜', '小吃夜宵',
+  ]);
+  expect(DESTINY_CUISINES).toContain('潮汕牛肉火锅');
+  expect(DESTINY_CUISINES).toContain('贵州酸汤鱼');
+  expect(DESTINY_CUISINES.at(-1)).toBe('披萨');
   expect(DESTINY_CUISINES).not.toContain('其他');
 });

@@ -217,7 +217,7 @@ test('area and destiny tickets keep their labels and map link wording', () => {
 
   {
     const h = createHarness();
-    const m = h.mount({ random: () => 0.2 });
+    const m = h.mount({ random: () => (11 + 0.5) / 36 });
     const { win, root } = m;
     goToFood(win, root);
     click(win, root.querySelector('[data-action="food-tab"][data-mode="destiny"]'));
@@ -225,10 +225,25 @@ test('area and destiny tickets keep their labels and map link wording', () => {
     clickAction(win, root, 'food-next');
     clickAction(win, root, 'confirm-accept');
 
-    expect(text(root)).toContain('吃啥：天意指定：烧烤（店等小的找）');
+    expect(text(root)).toContain('吃啥：天意指定：潮汕牛肉火锅（店等小的找）');
     const link = root.querySelector('[data-role="map-link"]');
     expect(link.textContent).toBe('去高德找店 ↗');
-    expect(new URL(link.getAttribute('href')).searchParams.get('keyword')).toBe('上海 烧烤 餐厅');
+    expect(new URL(link.getAttribute('href')).searchParams.get('keyword')).toBe('上海 潮汕牛肉火锅 餐厅');
     m.app.destroy();
   }
+});
+
+test('destiny pool draws its final option at the upper random bound', () => {
+  const h = createHarness();
+  const m = h.mount({ random: () => 0.999999 });
+  const { win, root } = m;
+  goToFood(win, root);
+  click(win, root.querySelector('[data-action="food-tab"][data-mode="destiny"]'));
+  clickAction(win, root, 'spin-destiny');
+  clickAction(win, root, 'food-next');
+  clickAction(win, root, 'confirm-accept');
+
+  expect(text(root)).toContain('吃啥：天意指定：披萨（店等小的找）');
+  expect(new URL(root.querySelector('[data-role="map-link"]').getAttribute('href')).searchParams.get('keyword')).toBe('上海 披萨 餐厅');
+  m.app.destroy();
 });
