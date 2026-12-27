@@ -7,7 +7,10 @@ test('index has private metadata, no external URLs, and app root', async () => {
   expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
   expect(html).toContain('<div id="app"></div>');
   expect(html).not.toMatch(/https?:\/\//);
-  expect(html).toContain('/src/main.js');
+  expect(html).not.toContain('href="/src/');
+  expect(html).not.toContain('src="/src/');
+  expect(html).toContain('href="./src/styles.css"');
+  expect(html).toContain('src="./src/main.js"');
 });
 
 test('static server serves index, JS content types, and 404s safely', async () => {

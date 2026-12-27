@@ -24,8 +24,9 @@ bun test
 
 ## 部署
 
-把 `index.html` 和 `src/` 原样传到任意支持 HTTPS 的静态托管即可（`scripts/`、`tests/` 不是运行必需）。没有环境变量、密钥或服务端配置。
+把 `index.html` 和 `src/` 原样传到任意支持 HTTPS 的静态托管即可（`scripts/`、`tests/` 不是运行必需）。资源使用相对路径，所以根路径（如 EdgeOne Pages）和子路径（如 GitHub Pages 项目站点 `https://<用户名>.github.io/<仓库名>/`）都能直接打开。没有环境变量、密钥或服务端配置。
 
+- 注意：EdgeOne Makers 的免费默认域名只提供约 3 小时预览，长期公开访问需要绑定自定义域名（中国大陆加速区需完成 ICP 备案）；做临时演示时可以用它生成的带 `eo_token` 预览链接。
 - 剪贴板 API 需要安全上下文：HTTPS 或 `localhost`。托管默认提供 HTTPS 即可；复制失败时按钮会自动回退到选区复制并给出提示。
 - 页面带 `noindex, nofollow`，不接统计、外链字体或图片，所有视觉与海报都在本地生成。
 - 上线前按下面的微信清单在真机确认能打开、能长按图片。
