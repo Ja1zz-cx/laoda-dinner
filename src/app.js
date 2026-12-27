@@ -1,6 +1,7 @@
 import { COPY_NO_FREE_FAIL, COPY_NO_FREE_OK, COPY_TICKET_FAIL, COPY_TICKET_OK, copyText } from './copy.js';
 import { DESTINY_CUISINES, LIMIT_TEXT, NO_FREE_TEXT } from './constants.js';
 import { formatDateShort, getShanghaiNow } from './datetime.js';
+import { generatePosterPng, withTimeout } from './poster.js';
 import { clearDraft, loadDraft, loadTicket, saveDraft, saveTicket } from './storage.js';
 import { buildTicket, createInitialDraft, formatTicketText, validateFood, validateTime } from './ticket.js';
 import { renderScreen } from './views.js';
@@ -20,6 +21,8 @@ export function mountApp({
   random = Math.random,
   copy = copyText,
   spinMs = 420,
+  generatePoster = generatePosterPng,
+  posterTimeoutMs = 5000,
 } = {}) {
   let state;
   let ticket = loadTicket(inviteId, local);
@@ -38,6 +41,9 @@ export function mountApp({
   };
   let noFreeStatus = '';
   let copyStatus = '';
+  let posterStatus = 'idle';
+  let posterDataUrl = '';
+  let posterToken = 0;
   let spinning = false;
   let spinPreview = '';
   let spinTimer = null;
@@ -57,6 +63,7 @@ export function mountApp({
       spin: { spinning, preview: spinPreview },
       noFreeStatus,
       copyStatus,
+      poster: { status: posterStatus, dataUrl: posterDataUrl },
       today: getShanghaiNow(now()).date,
     });
   }
@@ -225,8 +232,54 @@ export function mountApp({
     ticket = nextTicket;
     state.screen = 'ticket';
     copyStatus = '';
+    posterToken++;
+    posterStatus = 'idle';
+    posterDataUrl = '';
     clearDraft(inviteId, session);
     render();
+  }
+
+  function closePoster() {
+    posterToken++;
+    posterStatus = 'idle';
+    posterDataUrl = '';
+    render();
+  }
+
+  async function requestPoster() {
+    if (!ticket || posterStatus === 'generating' || destroyed) return;
+    const token = ++posterToken;
+    const activeTicket = ticket;
+    posterStatus = 'generating';
+    posterDataUrl = '';
+    render();
+
+    let pending;
+    try {
+      pending = generatePoster(activeTicket);
+    } catch {
+      if (destroyed || token !== posterToken) return;
+      posterStatus = 'error';
+      posterDataUrl = '';
+      render();
+      return;
+    }
+
+    try {
+      const dataUrl = await withTimeout(pending, posterTimeoutMs);
+      if (destroyed || token !== posterToken) return;
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png')) {
+        throw new Error('poster-invalid-data');
+      }
+      posterDataUrl = dataUrl;
+      posterStatus = 'ready';
+      render();
+    } catch {
+      if (destroyed || token !== posterToken) return;
+      posterStatus = 'error';
+      posterDataUrl = '';
+      render();
+    }
   }
 
   function onClick(event) {
@@ -323,6 +376,13 @@ export function mountApp({
       case 'copy-ticket':
         void handleCopyTicket();
         break;
+      case 'open-poster':
+      case 'poster-retry':
+        void requestPoster();
+        break;
+      case 'close-poster':
+        closePoster();
+        break;
       case 'no-free':
         state.noFreeOpen = true;
         noFreeStatus = '';
@@ -363,6 +423,7 @@ export function mountApp({
   return {
     destroy() {
       destroyed = true;
+      posterToken++;
       stopSpin();
       root.removeEventListener('click', onClick);
       root.removeEventListener('input', onInput);

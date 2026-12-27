@@ -279,6 +279,75 @@ button {
   font-size: 12px;
 }
 
+.poster-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(30, 30, 30, 0.78);
+}
+
+.poster-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 420px);
+  max-height: calc(100vh - 32px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.poster-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.poster-subtitle {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.poster-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 58vh;
+  border: 2px solid var(--ink);
+  background: #FFFFFF;
+}
+
+.poster-download {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.poster-dialog-error {
+  align-items: stretch;
+}
+
+.poster-error-text {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.poster-error-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-4px); }

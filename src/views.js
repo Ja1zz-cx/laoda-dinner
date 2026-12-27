@@ -1,6 +1,7 @@
 import { AREAS, CUISINES, TIME_PRESETS } from './constants.js';
 import { formatDateFull, formatDateShort, getDateStrip } from './datetime.js';
 import { AMAP_NOTE, buildAmapLink } from './map.js';
+import { getPosterFilename } from './poster.js';
 import { foodLabel, formatTicketTime } from './ticket.js';
 
 export function escapeHtml(value) {
@@ -193,8 +194,38 @@ function renderConfirm(model) {
 </section>`;
 }
 
+function renderPosterOverlay(model) {
+  const status = model?.poster?.status;
+  const dataUrl = model?.poster?.dataUrl ?? '';
+  if (status === 'ready' && dataUrl) {
+    const src = escapeHtml(dataUrl);
+    return `<div class="poster-overlay" data-role="poster-overlay" role="dialog" aria-modal="true" aria-labelledby="poster-title">
+  <div class="poster-dialog">
+    <h2 class="poster-title" id="poster-title">长按图片，发给小的</h2>
+    <p class="poster-subtitle">微信里长按图片，选“发送给朋友”就行</p>
+    <img class="poster-image" data-role="poster-image" src="${src}" alt="干饭许可证海报">
+    <a class="poster-download" download="${escapeHtml(getPosterFilename(model.ticket))}" href="${src}">下载海报</a>
+    <button type="button" class="btn btn-secondary poster-close" data-action="close-poster">返回饭票</button>
+  </div>
+</div>`;
+  }
+  if (status === 'error') {
+    return `<div class="poster-overlay" data-role="poster-overlay" role="dialog" aria-modal="true" aria-label="海报生成失败">
+  <div class="poster-dialog poster-dialog-error">
+    <p class="poster-error-text" data-role="poster-error" role="alert">海报没生成出来，直接截上面的饭票发给小的也一样。</p>
+    <div class="poster-error-actions">
+      <button type="button" class="btn btn-primary" data-action="poster-retry">再试一次</button>
+      <button type="button" class="btn btn-secondary" data-action="close-poster">返回饭票</button>
+    </div>
+  </div>
+</div>`;
+  }
+  return '';
+}
+
 function renderTicket(model) {
-  const { ticket, copyStatus } = model;
+  const { ticket, copyStatus, poster } = model;
+  const generating = poster?.status === 'generating';
   const mapLink = buildAmapLink(ticket.food);
   const note = String(ticket.note ?? '').trim();
   const noteRow = note
@@ -204,7 +235,7 @@ function renderTicket(model) {
   return `<section class="screen screen-ticket" data-screen="ticket">
   <div class="ticket-toolbar" data-role="ticket-toolbar">
     <span class="ticket-hint">截个图，发给小的</span>
-    <button type="button" class="btn btn-secondary btn-mini" data-action="open-poster">生成海报</button>
+    <button type="button" class="btn btn-secondary btn-mini" data-action="open-poster"${generating ? ' disabled' : ''}>${generating ? '正在生成…' : '生成海报'}</button>
   </div>
   <article class="ticket" data-role="ticket" aria-labelledby="ticket-title">
     <div class="ticket-stamp" data-role="ticket-stamp">准奏</div>
@@ -229,6 +260,7 @@ function renderTicket(model) {
       <span class="map-note">${escapeHtml(AMAP_NOTE)}</span>
     </p>
   </div>
+  ${renderPosterOverlay(model)}
 </section>`;
 }
 
