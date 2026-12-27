@@ -22,10 +22,10 @@
 ## 行为与边界
 
 - `DESTINY_CUISINES` 与 `CUISINES` 解耦：`CUISINES` 仍为 9 项（含 `其他`），供“选个方向”使用；`DESTINY_CUISINES` 为 36 项且不含 `其他`。
-- 抽取方式不变：`Math.floor(random() * DESTINY_CUISINES.length)` 并向两端夹取，结果写入既有字段 `destinyCuisine`，后续 `validateFood`、`buildTicket`、`foodLabel`、复制文本、海报、高德搜索外链自然沿用。
+- 抽取方式已更新为加权抽取（`src/destiny.js`）：未出现权重 1，出现过的权重 `0.6 ^ 此前最终出现次数`；只把最终落定结果追加到 `food.destinyHistory`（按邀请保存在草稿中），动画预览和取消的摇动不记录。未出现任何历史时仍等权，因此原有随机测试保持成立。结果仍写入 `destinyCuisine`，后续 `validateFood`、`buildTicket`、`foodLabel`、复制文本、海报、高德搜索外链自然沿用。
 - 兼容旧草稿/饭票：原 8 个选项全部保留，已生成的旧饭票仍可通过 `isValidTicket`。
 - 最长的“潮汕牛肉火锅”要能在结果、确认摘要、饭票、复制文本、海报与高德关键词中正常显示和换行。
-- 不改抽取动画结构、不记录历史、不做去重/轮换，不新增服务端、存储键或网络请求。
+- 不改抽取动画结构，不新增服务端、存储键或网络请求；历史字段 `destinyHistory` 随草稿保存并清洗，最多保留最近 100 条；旧草稿若已有有效 `destinyCuisine` 但没有历史，会回填为一条历史。
 
 ## 实现落点
 

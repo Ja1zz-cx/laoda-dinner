@@ -1,5 +1,6 @@
 import { AREAS, CUISINES, DESTINY_CUISINES, LIMIT_TEXT } from './constants.js';
 import { formatDateFull, isPastSelection, isValidDate, isValidTime } from './datetime.js';
+import { normalizeDestinyHistory } from './destiny.js';
 
 const SCREENS = ['cover', 'terms', 'time', 'food', 'confirm'];
 const FOOD_MODES = ['restaurant', 'area', 'destiny'];
@@ -28,7 +29,7 @@ export function createInitialDraft(inviteId) {
     inviteId,
     screen: 'cover',
     time: { date: '', time: '' },
-    food: { mode: 'restaurant', restaurant: '', area: '全上海', cuisine: '', destinyCuisine: '' },
+    food: { mode: 'restaurant', restaurant: '', area: '全上海', cuisine: '', destinyCuisine: '', destinyHistory: [] },
     note: '',
     noFreeOpen: false,
   };
@@ -133,6 +134,11 @@ export function normalizeDraft(value, inviteId) {
   const rawTime = isRecord(value.time) ? value.time : {};
   const rawFood = isRecord(value.food) ? value.food : {};
   const mode = FOOD_MODES.includes(rawFood.mode) ? rawFood.mode : initial.food.mode;
+  const destinyCuisine = DESTINY_CUISINES.includes(rawFood.destinyCuisine) ? rawFood.destinyCuisine : initial.food.destinyCuisine;
+  let destinyHistory = normalizeDestinyHistory(rawFood.destinyHistory);
+  if (destinyHistory.length === 0 && DESTINY_CUISINES.includes(destinyCuisine)) {
+    destinyHistory = [destinyCuisine];
+  }
 
   return {
     version: 1,
@@ -147,7 +153,8 @@ export function normalizeDraft(value, inviteId) {
       restaurant: asText(rawFood.restaurant),
       area: AREAS.includes(rawFood.area) ? rawFood.area : initial.food.area,
       cuisine: CUISINES.includes(rawFood.cuisine) ? rawFood.cuisine : initial.food.cuisine,
-      destinyCuisine: DESTINY_CUISINES.includes(rawFood.destinyCuisine) ? rawFood.destinyCuisine : initial.food.destinyCuisine,
+      destinyCuisine,
+      destinyHistory,
     },
     note: asText(value.note),
     noFreeOpen: value.noFreeOpen === true,

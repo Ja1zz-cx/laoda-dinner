@@ -31,7 +31,7 @@ test('initial draft has stable shape and safe defaults', () => {
     inviteId: 'abc',
     screen: 'cover',
     time: { date: '', time: '' },
-    food: { mode: 'restaurant', restaurant: '', area: '全上海', cuisine: '', destinyCuisine: '' },
+    food: { mode: 'restaurant', restaurant: '', area: '全上海', cuisine: '', destinyCuisine: '', destinyHistory: [] },
     note: '',
     noFreeOpen: false,
   });
@@ -145,10 +145,37 @@ test('normalizeDraft validates identity and fills defaults for partial drafts', 
     inviteId: 'invite-1',
     screen: 'cover',
     time: { date: '2026-12-28', time: '' },
-    food: { mode: 'area', restaurant: '', area: '全上海', cuisine: '火锅', destinyCuisine: '' },
+    food: { mode: 'area', restaurant: '', area: '全上海', cuisine: '火锅', destinyCuisine: '', destinyHistory: [] },
     note: '少辣',
     noFreeOpen: true,
   });
+});
+
+test('normalizeDraft sanitizes destiny history and backfills older drafts', () => {
+  const base = { version: 1, inviteId: 'invite-1' };
+  const oldDraft = normalizeDraft({
+    ...base,
+    food: { mode: 'destiny', destinyCuisine: '火锅' },
+  }, 'invite-1');
+  expect(oldDraft.food.destinyHistory).toEqual(['火锅']);
+
+  const cleaned = normalizeDraft({
+    ...base,
+    food: { mode: 'destiny', destinyCuisine: '火锅', destinyHistory: ['火锅', '坏东西', '火锅', 3] },
+  }, 'invite-1');
+  expect(cleaned.food.destinyHistory).toEqual(['火锅', '火锅']);
+
+  const invalidOnly = normalizeDraft({
+    ...base,
+    food: { mode: 'destiny', destinyCuisine: '烧烤', destinyHistory: ['坏东西', 3] },
+  }, 'invite-1');
+  expect(invalidOnly.food.destinyHistory).toEqual(['烧烤']);
+
+  const none = normalizeDraft({
+    ...base,
+    food: { mode: 'area', destinyCuisine: '', destinyHistory: ['坏东西'] },
+  }, 'invite-1');
+  expect(none.food.destinyHistory).toEqual([]);
 });
 
 test('isValidTicket accepts complete tickets and rejects malformed ones', () => {

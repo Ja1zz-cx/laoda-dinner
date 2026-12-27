@@ -345,6 +345,9 @@ test('food back during destiny spin cancels the spin cleanly', async () => {
 
   clickAction(win, root, 'food-back');
   expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
+  const cancelled = JSON.parse(m.session.writes.filter(([key]) => key.endsWith(':draft')).at(-1)[1]);
+  expect(cancelled.food.destinyCuisine).toBe('');
+  expect(cancelled.food.destinyHistory).toEqual([]);
   m.session.writes.length = 0;
   await Bun.sleep(90);
   expect(root.querySelector('[data-screen="time"]')).not.toBeNull();
@@ -383,5 +386,59 @@ test('destiny spin ignores rapid duplicate clicks and persists only the final re
   const draftWrites = m.session.writes.filter(([key]) => key.endsWith(':draft'));
   expect(draftWrites).toHaveLength(1);
   expect(JSON.parse(draftWrites[0][1]).food.destinyCuisine).toBe('火锅');
+  expect(JSON.parse(draftWrites[0][1]).food.destinyHistory).toEqual(['火锅']);
   m.app.destroy();
+});
+
+test('destiny picks append only final results and repeated cuisine odds decay', () => {
+  const h = createHarness();
+  const rolls = [0, 0.02];
+  const m = h.mount({ spinMs: 0, random: () => rolls.shift() ?? 0 });
+  const { win, root } = m;
+  const lastDraft = () => JSON.parse(m.session.writes.filter(([key]) => key.endsWith(':draft')).at(-1)[1]);
+  goToFood(win, root);
+  click(win, root.querySelector('[data-action="food-tab"][data-mode="destiny"]'));
+
+  clickAction(win, root, 'spin-destiny');
+  expect(root.querySelector('[data-role="destiny-result"]').textContent).toBe('天意：今晚吃火锅！');
+  expect(lastDraft().food.destinyCuisine).toBe('火锅');
+  expect(lastDraft().food.destinyHistory).toEqual(['火锅']);
+
+  clickAction(win, root, 'spin-destiny');
+  expect(root.querySelector('[data-role="destiny-result"]').textContent).toBe('天意：今晚吃烧烤！');
+  expect(lastDraft().food.destinyCuisine).toBe('烧烤');
+  expect(lastDraft().food.destinyHistory).toEqual(['火锅', '烧烤']);
+  m.app.destroy();
+});
+
+test('destiny history survives reload within an invitation and starts fresh for a new one', () => {
+  const h = createHarness();
+  const first = h.mount({ spinMs: 0, random: () => 0 });
+  goToFood(first.win, first.root);
+  click(first.win, first.root.querySelector('[data-action="food-tab"][data-mode="destiny"]'));
+  clickAction(first.win, first.root, 'spin-destiny');
+  expect(first.root.querySelector('[data-role="destiny-result"]').textContent).toBe('天意：今晚吃火锅！');
+  first.app.destroy();
+
+  const restored = h.mount({ inviteId: 'invite-test-1', spinMs: 0, random: () => 0.02 });
+  expect(restored.root.querySelector('[data-screen="food"]')).not.toBeNull();
+  expect(restored.root.querySelector('[data-role="destiny-result"]').textContent).toBe('天意：今晚吃火锅！');
+  clickAction(restored.win, restored.root, 'spin-destiny');
+  expect(restored.root.querySelector('[data-role="destiny-result"]').textContent).toBe('天意：今晚吃烧烤！');
+  const restoredDraft = JSON.parse(
+    restored.session.writes.filter(([key]) => key.endsWith(':draft')).at(-1)[1],
+  );
+  expect(restoredDraft.food.destinyHistory).toEqual(['火锅', '烧烤']);
+  restored.app.destroy();
+
+  const other = h.mount({ inviteId: 'invite-test-2', spinMs: 0, random: () => 0 });
+  expect(other.root.querySelector('[data-screen="cover"]')).not.toBeNull();
+  goToFood(other.win, other.root);
+  click(other.win, other.root.querySelector('[data-action="food-tab"][data-mode="destiny"]'));
+  clickAction(other.win, other.root, 'spin-destiny');
+  const otherDraft = JSON.parse(
+    other.session.writes.filter(([key]) => key.endsWith(':draft')).at(-1)[1],
+  );
+  expect(otherDraft.food.destinyHistory).toEqual(['火锅']);
+  other.app.destroy();
 });

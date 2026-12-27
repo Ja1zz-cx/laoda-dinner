@@ -1,5 +1,6 @@
 import { COPY_NO_FREE_FAIL, COPY_NO_FREE_OK, COPY_TICKET_FAIL, COPY_TICKET_OK, copyText } from './copy.js';
-import { DESTINY_CUISINES, LIMIT_TEXT, NO_FREE_TEXT } from './constants.js';
+import { LIMIT_TEXT, NO_FREE_TEXT } from './constants.js';
+import { appendDestinyHistory, normalizeDestinyHistory, pickDestinyCuisine } from './destiny.js';
 import { formatDateShort, getShanghaiNow } from './datetime.js';
 import { generatePosterPng, withTimeout } from './poster.js';
 import { clearDraft, loadDraft, loadTicket, saveDraft, saveTicket } from './storage.js';
@@ -137,39 +138,37 @@ export function mountApp({
     spinPreview = '';
   }
 
-  function pickDestinyCuisine() {
-    const target = Math.floor(random() * DESTINY_CUISINES.length);
-    const index = Math.min(DESTINY_CUISINES.length - 1, Math.max(0, target));
-    return DESTINY_CUISINES[index];
-  }
-
   function startSpin() {
     if (spinning) return;
     ui.foodError = '';
     if (spinMs <= 0) {
-      state.food.destinyCuisine = pickDestinyCuisine();
+      const result = pickDestinyCuisine(random, normalizeDestinyHistory(state.food.destinyHistory));
+      state.food.destinyCuisine = result;
+      state.food.destinyHistory = appendDestinyHistory(state.food.destinyHistory, result);
       persist();
       render();
       return;
     }
 
     spinning = true;
-    spinPreview = pickDestinyCuisine();
+    spinPreview = pickDestinyCuisine(random, normalizeDestinyHistory(state.food.destinyHistory));
     render();
 
     const tick = Math.max(20, Math.floor(spinMs / 8));
     spinInterval = setInterval(() => {
       if (!spinning || destroyed) return;
-      spinPreview = pickDestinyCuisine();
+      spinPreview = pickDestinyCuisine(random, normalizeDestinyHistory(state.food.destinyHistory));
       render();
     }, tick);
     spinTimer = setTimeout(() => {
       if (destroyed) return;
-      const result = pickDestinyCuisine();
+      const history = normalizeDestinyHistory(state.food.destinyHistory);
+      const result = pickDestinyCuisine(random, history);
       clearSpinTimers();
       spinning = false;
       spinPreview = '';
       state.food.destinyCuisine = result;
+      state.food.destinyHistory = appendDestinyHistory(history, result);
       persist();
       render();
     }, spinMs);
